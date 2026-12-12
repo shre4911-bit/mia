@@ -7,7 +7,7 @@ Mia is a React + Vite storefront with product collections and an owner-only publ
 1. Create a Supabase project.
 2. In **Authentication → Users**, create the one account that will own this shop. Disable public sign-ups in **Authentication → Settings** after creating it.
 3. Open `supabase/migrations/202612120001_mia_storefront.sql`. Replace `owner@example.com` in the initial `site_owner` insert with the exact email address of the Auth user you created. Run the entire migration in the Supabase SQL Editor. It creates the tables, starter collections, storage bucket, and row-level security policies.
-4. Copy `.env.example` to `.env` and set:
+4. Create a `.env` file in the project root (it is ignored by Git) and set:
    - `VITE_SUPABASE_URL`: the project URL from **Project Settings → API**.
    - `VITE_SUPABASE_ANON_KEY`: the project's publishable/anon key from **Project Settings → API**.
 5. Install and start the app:
