@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, LayoutDashboard, LogOut, Pac
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/auth'
 import { Brand } from './Shared'
+import { formatPrice, parseOptionalPrice } from '../lib/prices'
 
 const blankCategory = { title: '', slug: '', description: '', image_url: '', sort_order: 0, is_published: true }
 const blankProduct = { category_id: '', name: '', description: '', price: '', original_price: '', image_url: '', shopping_url: '', sort_order: 0, is_published: true }
@@ -138,11 +139,18 @@ export default function AdminDashboard() {
 
   const saveProduct = (event) => {
     event.preventDefault()
+    const price = parseOptionalPrice(productForm.price)
+    const originalPrice = parseOptionalPrice(productForm.original_price)
+    if (!price.valid || !originalPrice.valid) {
+      setError('Prices must be valid non-negative amounts.')
+      return
+    }
+
     const product = {
       ...productForm,
       owner_id: user.id,
-      price: Number(productForm.price),
-      original_price: productForm.original_price === '' ? null : Number(productForm.original_price),
+      price: price.value,
+      original_price: originalPrice.value,
       sort_order: Number(productForm.sort_order) || 0,
     }
     runSave(editingProduct ? 'Product updated.' : 'Product created.', () => editingProduct
@@ -199,7 +207,7 @@ export default function AdminDashboard() {
   }
   const editProduct = (item) => {
     setEditingProduct(item.id)
-    setProductForm({ ...blankProduct, ...item, price: String(item.price), original_price: item.original_price == null ? '' : String(item.original_price) })
+    setProductForm({ ...blankProduct, ...item, price: item.price == null ? '' : String(item.price), original_price: item.original_price == null ? '' : String(item.original_price) })
     setActive('products')
   }
   const signOut = async () => { await supabase.auth.signOut() }
@@ -278,7 +286,7 @@ export default function AdminDashboard() {
                 <label>Product name<input required value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} /></label>
                 <label>Collection<select required value={productForm.category_id} onChange={(event) => setProductForm({ ...productForm, category_id: event.target.value })}><option value="">Choose collection</option>{sortedCategories.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select></label>
                 <label>Description<textarea rows="3" value={productForm.description} onChange={(event) => setProductForm({ ...productForm, description: event.target.value })} /></label>
-                <div className="form-grid"><label>Price<input required type="number" min="0" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} /></label><label>Original price <span className="optional">(optional)</span><input type="number" min="0" step="0.01" value={productForm.original_price} onChange={(event) => setProductForm({ ...productForm, original_price: event.target.value })} /></label></div>
+                <div className="form-grid"><label>Price <span className="optional">(optional)</span><input type="number" min="0" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} /></label><label>Original price <span className="optional">(optional)</span><input type="number" min="0" step="0.01" value={productForm.original_price} onChange={(event) => setProductForm({ ...productForm, original_price: event.target.value })} /></label></div>
                 <label>Shopping URL<input required type="url" value={productForm.shopping_url} onChange={(event) => setProductForm({ ...productForm, shopping_url: event.target.value })} placeholder="https://…" /></label>
                 <label>Product image URL<input type="url" value={productForm.image_url} onChange={(event) => setProductForm({ ...productForm, image_url: event.target.value })} placeholder="https://…" /></label>
                 <label className="upload-button"><Upload size={16} />{uploading === 'product' ? 'Uploading…' : 'Upload product image'}<input type="file" accept="image/*" disabled={Boolean(uploading)} onChange={(event) => uploadImage(event, 'product', (url) => setProductForm((current) => ({ ...current, image_url: url })))} /></label>
@@ -288,7 +296,12 @@ export default function AdminDashboard() {
               </form>
             </section>
             <section className="admin-card list-card"><div className="card-heading"><div><p className="eyebrow">Your edit</p><h2>Products <span className="count-badge">{sortedProducts.length}</span></h2></div></div>
-              <div className="manage-list">{sortedProducts.map((item, index) => <article className="manage-row product-manage-row" key={item.id}><img src={item.image_url || ''} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} /><div className="manage-row-copy"><strong>{item.name}</strong><small>${Number(item.price).toFixed(2)} · {sortedCategories.find((category) => category.id === item.category_id)?.title || 'Unsorted'} · {item.is_published ? 'Published' : 'Draft'}</small></div><div className="row-actions"><button title="Move up" disabled={index === 0 || saving} onClick={() => reorder('products', sortedProducts, index, -1)}><ArrowUp size={15} /></button><button title="Move down" disabled={index === sortedProducts.length - 1 || saving} onClick={() => reorder('products', sortedProducts, index, 1)}><ArrowDown size={15} /></button><button title="Edit" onClick={() => editProduct(item)}>Edit</button><button title="Delete" onClick={() => deleteRow('products', item.id, 'product')}><Trash2 size={15} /></button></div></article>)}
+              <div className="manage-list">{sortedProducts.map((item, index) => {
+                const price = formatPrice(item.price)
+                const category = sortedCategories.find((entry) => entry.id === item.category_id)?.title || 'Unsorted'
+                const status = item.is_published ? 'Published' : 'Draft'
+                return <article className="manage-row product-manage-row" key={item.id}><img src={item.image_url || ''} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} /><div className="manage-row-copy"><strong>{item.name}</strong><small>{[price, category, status].filter(Boolean).join(' · ')}</small></div><div className="row-actions"><button title="Move up" disabled={index === 0 || saving} onClick={() => reorder('products', sortedProducts, index, -1)}><ArrowUp size={15} /></button><button title="Move down" disabled={index === sortedProducts.length - 1 || saving} onClick={() => reorder('products', sortedProducts, index, 1)}><ArrowDown size={15} /></button><button title="Edit" onClick={() => editProduct(item)}>Edit</button><button title="Delete" onClick={() => deleteRow('products', item.id, 'product')}><Trash2 size={15} /></button></div></article>
+              })}
                 {!sortedProducts.length && <p className="empty-copy">Your product picks will appear here.</p>}</div>
             </section>
           </div>}

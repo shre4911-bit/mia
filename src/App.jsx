@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Search, ShoppingBag } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { formatPrice } from './lib/prices'
 import { AuthProvider } from './context/AuthContext'
 import AdminDashboard from './admin/AdminDashboard'
 import LoginPage from './admin/LoginPage'
@@ -124,6 +125,9 @@ function Image({ src, alt, className = '' }) {
 }
 
 function ProductCard({ product, index = 0 }) {
+  const price = formatPrice(product.price)
+  const originalPrice = price ? formatPrice(product.original_price) : null
+
   return (
     <a className="product-card" href={product.shopping_url} target="_blank" rel="noopener noreferrer" style={{ '--card-delay': `${index * 45}ms` }}>
       <div className="product-image-wrap">
@@ -133,10 +137,10 @@ function ProductCard({ product, index = 0 }) {
       <p className="eyebrow">{product.category_title || product.categories?.title || 'Curated find'}</p>
       <h3>{product.name}</h3>
       <p className="product-description">{product.description}</p>
-      <div className="price-line">
-        <strong>${Number(product.price).toFixed(2)}</strong>
-        {product.original_price && <del>${Number(product.original_price).toFixed(2)}</del>}
-      </div>
+      {price && <div className="price-line">
+        <strong>{price}</strong>
+        {originalPrice && <del>{originalPrice}</del>}
+      </div>}
     </a>
   )
 }
